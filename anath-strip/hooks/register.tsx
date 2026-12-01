@@ -748,7 +748,7 @@ export const register: Register = on => {
           <Box flexDirection="row" gap={1} alignItems="flex-start" borderStyle="round" borderColor="green" paddingX={1}>
             <Box flexDirection="column" flexGrow={1}>
               <Text>☀️ What's your best day looking like today? Let's go get it.</Text>
-              <Text dimColor>Press ☀️ My day, or just speak it, and I'll add it to your to-do list.</Text>
+              <Text dimColor>Press ☀️ My day, or speak into the mic, and I'll add it to your to-do list.</Text>
             </Box>
             <Button key="day-close" label="✕" onPress={hideDay} />
           </Box>
