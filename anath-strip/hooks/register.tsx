@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Board, Dog, Phase, Pressed } from '../types'
+import type { Board, Dog, Open, Phase, Pressed } from '../types'
 
 // Anath AI buttons, above the typing box. One install, then:
 // · In a student's My brain (it has START HERE.md and Progress.md) each button shows once its lesson is done.
@@ -12,6 +12,8 @@ import type { Board, Dog, Phase, Pressed } from '../types'
 
 const phase = atom({ plugin: 'anath-strip', key: 'phase' } as const, 'idle' as Phase)
 const pressed = atom({ plugin: 'anath-strip', key: 'pressed' } as const, 'none' as Pressed)
+// 0.3.0 (Joe, 2026-12-16): the slide-down board. Which group is open: ☰ Menu ▾ or ✨ More ▾ (one at a time).
+const open = atom({ plugin: 'anath-strip', key: 'open' } as const, 'none' as Open)
 
 // Where the to-do list lives. A client's folder can say otherwise in .anath/strip.json ("todo": "My to-do.md").
 let TODO_FILE = 'Business/My to-do.md'
@@ -687,6 +689,7 @@ export const register: Register = on => {
 
     const isBusy = (await read($, phase)) !== 'idle'
     const which = await read($, pressed)
+    const openNow = await read($, open)
     const { Box, Button, Text } = $.ui.resolve(e)
 
     // A second press while it's loading is ignored, so a job never runs twice.
@@ -753,20 +756,35 @@ export const register: Register = on => {
             <Button key="day-close" label="✕" onPress={hideDay} />
           </Box>
         ) : null}
-        <Box flexDirection="row" gap={1}>
-          {has.menu ? <Button key="menu" label={label('menu', '☰ Menu')} onPress={send('menu', MENU_WORD)} /> : null}
-          {has.myday ? <Button key="myday" label={label('myday', '☀️ My day')} onPress={send('myday', 'my day')} /> : null}
-          {has.todo ? <Button key="todo" label="🎯 To-do" onPress={toggleTodo} /> : null}
-          {has.email ? <Button key="email" label={label('email', '📧 Email')} onPress={send('email', 'check my email')} /> : null}
-          {has.ads ? <Button key="ads" label={label('ads', '🏆 Winning ads')} onPress={send('ads', 'open my winning ads board')} /> : null}
-        </Box>
-        {has.whatsnew || has.memories || has.planner ? (
-          <Box flexDirection="row" gap={1}>
-            {has.whatsnew ? <Button key="whatsnew" label={label('whatsnew', "✨ What's new")} onPress={send('whatsnew', "what's new")} /> : null}
-            {has.memories ? <Button key="memories" label={label('memories', '🎞️ Memories')} onPress={send('memories', 'open my memories')} /> : null}
-            {has.planner ? <Button key="planner" label={label('planner', '📅 Planner')} onPress={send('planner', 'open my planner')} /> : null}
-          </Box>
-        ) : null}
+        {(() => {
+          // 0.3.0 the slide-down board (Joe, 2026-12-16: "arrow slides down… so we can make it smaller").
+          // The buttons are earned one lesson at a time as before; they now sit inside two groups.
+          const menuRow = [
+            has.menu ? <Button key="menu" label={label('menu', '☰ Menu')} onPress={send('menu', MENU_WORD)} /> : null,
+            has.myday ? <Button key="myday" label={label('myday', '☀️ My day')} onPress={send('myday', 'my day')} /> : null,
+            has.todo ? <Button key="todo" label="🎯 To-do" onPress={toggleTodo} /> : null,
+            has.email ? <Button key="email" label={label('email', '📧 Email')} onPress={send('email', 'check my email')} /> : null,
+            has.ads ? <Button key="ads" label={label('ads', '🏆 Winning ads')} onPress={send('ads', 'open my winning ads board')} /> : null,
+          ].filter(Boolean)
+          const moreRow = [
+            has.whatsnew ? <Button key="whatsnew" label={label('whatsnew', "✨ What's new")} onPress={send('whatsnew', "what's new")} /> : null,
+            has.memories ? <Button key="memories" label={label('memories', '🎞️ Memories')} onPress={send('memories', 'open my memories')} /> : null,
+            has.planner ? <Button key="planner" label={label('planner', '📅 Planner')} onPress={send('planner', 'open my planner')} /> : null,
+          ].filter(Boolean)
+          // Just one button so far (lesson 4.1: ☰ Menu alone)? Show it as it is: an arrow would only add a tap.
+          if (menuRow.length + moreRow.length <= 1) return <Box flexDirection="row" gap={1}>{menuRow}{moreRow}</Box>
+          const flip = (g: Open) => () => update($, open, cur => (cur === g ? 'none' : g))
+          const shown = openNow === 'menu' && menuRow.length ? menuRow : openNow === 'more' && moreRow.length ? moreRow : null
+          return (
+            <Box flexDirection="column" gap={1}>
+              <Box flexDirection="row" gap={1}>
+                {menuRow.length ? <Button key="fold-menu" label={`☰ Menu ${openNow === 'menu' ? '▴' : '▾'}`} onPress={flip('menu')} /> : null}
+                {moreRow.length ? <Button key="fold-more" label={`✨ More ${openNow === 'more' ? '▴' : '▾'}`} onPress={flip('more')} /> : null}
+              </Box>
+              {shown ? <Box flexDirection="row" gap={1}>{shown}</Box> : null}
+            </Box>
+          )
+        })()}
       </Box>
     )
   })

@@ -18,6 +18,39 @@ const folder = (on: any, files: Record<string, string>) => {
   })
 }
 
+// 0.3.0 the slide-down board: a button may sit inside ☰ Menu ▾ or ✨ More ▾. These look (and press) through both groups.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const seek = async (ui: any, what: any) => {
+  const here = await ui.find(what)
+  if (here) return here
+  for (const fold of ['fold-menu', 'fold-more']) {
+    try {
+      await ui.press({ key: fold })
+    } catch {
+      continue
+    }
+    const inside = await ui.find(what)
+    if (inside) return inside
+  }
+  return undefined
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tap = async (ui: any, key: string) => {
+  try {
+    return await ui.press({ key })
+  } catch (first) {
+    for (const fold of ['fold-menu', 'fold-more']) {
+      try {
+        await ui.press({ key: fold })
+        return await ui.press({ key })
+      } catch {
+        // not in this group
+      }
+    }
+    throw first
+  }
+}
+
 const STRIP = { plugin: 'anath-strip', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } } as const
 
 test('lessonDone reads a dated row only', () => {
@@ -32,17 +65,17 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`outside a student folder it draws no buttons (${surface})`, async ($, on) => {
     folder(on, {})
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Menu/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Menu/ })).toBeUndefined()
     await ui.unmount()
   })
 
   test(`after 4.1 only: just Menu (${surface})`, async ($, on) => {
     folder(on, { 'START HERE.md': 'x', 'Progress.md': PROGRESS([ROW('4.1', true), ROW('4.6b', false), ROW('4.6c', false)]) })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Menu/ })).toBeDefined()
-    expect(await ui.find({ text: /My day/ })).toBeUndefined()
-    expect(await ui.find({ text: /Email/ })).toBeUndefined()
-    expect(await ui.find({ text: /To-do/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Menu/ })).toBeDefined()
+    expect(await seek(ui, { text: /My day/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Email/ })).toBeUndefined()
+    expect(await seek(ui, { text: /To-do/ })).toBeUndefined()
     await ui.unmount()
   })
 
@@ -53,11 +86,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
       '.anath/todo.json': '{"sound":"ping"}',
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Menu/ })).toBeDefined()
-    expect(await ui.find({ text: /My day/ })).toBeDefined()
-    expect(await ui.find({ text: /Email/ })).toBeDefined()
-    expect(await ui.find({ text: /To-do/ })).toBeDefined()
-    expect(await ui.find({ text: /Winning ads/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Menu/ })).toBeDefined()
+    expect(await seek(ui, { text: /My day/ })).toBeDefined()
+    expect(await seek(ui, { text: /Email/ })).toBeDefined()
+    expect(await seek(ui, { text: /To-do/ })).toBeDefined()
+    expect(await seek(ui, { text: /Winning ads/ })).toBeUndefined()
     await ui.unmount()
   })
 
@@ -68,7 +101,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
       '.anath/strip.json': '{"buttons":{"ads":true}}',
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Winning ads/ })).toBeDefined()
+    expect(await seek(ui, { text: /Winning ads/ })).toBeDefined()
     await ui.unmount()
   })
 
@@ -84,8 +117,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
       'Business/my-day-setup.md': 'Days off: Saturday, Sunday',
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /best day looking/ })).toBeDefined()
-    expect(await ui.find({ text: /Time for your check-in/ })).toBeDefined()
+    expect(await seek(ui, { text: /best day looking/ })).toBeDefined()
+    expect(await seek(ui, { text: /Time for your check-in/ })).toBeDefined()
     await ui.unmount()
   })
 
@@ -98,9 +131,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
       'Business/my-day-setup.md': 'Days off: Saturday, Sunday',
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /best day looking/ })).toBeUndefined()
-    expect(await ui.find({ text: /Time for your check-in/ })).toBeUndefined()
-    expect(await ui.find({ text: /Menu/ })).toBeDefined()
+    expect(await seek(ui, { text: /best day looking/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Time for your check-in/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Menu/ })).toBeDefined()
     await ui.unmount()
   })
 
@@ -108,8 +141,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('clock.now', () => ({ value: MON9 }))
     folder(on, { 'START HERE.md': 'x', 'Progress.md': PROGRESS([ROW('4.1', true)]), 'CLAUDE.md': 'Last checked: 2026-10-01' })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /best day looking/ })).toBeUndefined()
-    expect(await ui.find({ text: /Time for your check-in/ })).toBeUndefined()
+    expect(await seek(ui, { text: /best day looking/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Time for your check-in/ })).toBeUndefined()
     await ui.unmount()
   })
 
@@ -121,8 +154,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
       return { text: e.text, origin: e.origin }
     })
     const ui = await $.ui.mount({ ...STRIP, surface, props: { hasSurvey: false, isWorking: true } })
-    await ui.press({ key: 'menu' })
-    await ui.press({ key: 'menu' })
+    await tap(ui, 'menu')
+    await tap(ui, 'menu')
     expect(sent).toEqual(['menu'])
     await ui.unmount()
   })
@@ -168,8 +201,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`a client's folder: every button on day one, Winning ads waits for the coach (${surface})`, async ($, on) => {
     folder(on, { '.anath/strip.json': CLIENT })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    for (const b of [/Menu/, /My day/, /To-do/, /Email/, /What's new/, /Memories/, /Planner/]) expect(await ui.find({ text: b })).toBeDefined()
-    expect(await ui.find({ text: /Winning ads/ })).toBeUndefined()
+    for (const b of [/Menu/, /My day/, /To-do/, /Email/, /What's new/, /Memories/, /Planner/]) expect(await seek(ui, { text: b })).toBeDefined()
+    expect(await seek(ui, { text: /Winning ads/ })).toBeUndefined()
     await ui.unmount()
   })
 
@@ -181,7 +214,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
       return { text: e.text, origin: e.origin }
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    await ui.press({ key: 'menu' })
+    await tap(ui, 'menu')
     expect(sent).toEqual(['L'])
     await ui.unmount()
   })
@@ -189,22 +222,22 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`a client can switch one off (${surface})`, async ($, on) => {
     folder(on, { '.anath/strip.json': '{"client":true,"buttons":{"memories":false}}' })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Memories/ })).toBeUndefined()
-    expect(await ui.find({ text: /Planner/ })).toBeDefined()
+    expect(await seek(ui, { text: /Memories/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Planner/ })).toBeDefined()
     await ui.unmount()
   })
 
   test(`strip.json without "client" draws nothing outside a student folder (${surface})`, async ($, on) => {
     folder(on, { '.anath/strip.json': '{"buttons":{"ads":true}}' })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Menu|Winning ads/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Menu|Winning ads/ })).toBeUndefined()
     await ui.unmount()
   })
 
   test(`a student: no second line until a helper is in (${surface})`, async ($, on) => {
     folder(on, { 'START HERE.md': 'x', 'Progress.md': PROGRESS([ROW('4.1', true)]) })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /What's new|Memories|Planner/ })).toBeUndefined()
+    expect(await seek(ui, { text: /What's new|Memories|Planner/ })).toBeUndefined()
     await ui.unmount()
   })
 
@@ -217,9 +250,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
       '.claude/skills/planner/SKILL.md': 'x',
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /What's new/ })).toBeDefined()
-    expect(await ui.find({ text: /Memories/ })).toBeDefined()
-    expect(await ui.find({ text: /Planner/ })).toBeUndefined() // installed, not connected yet
+    expect(await seek(ui, { text: /What's new/ })).toBeDefined()
+    expect(await seek(ui, { text: /Memories/ })).toBeDefined()
+    expect(await seek(ui, { text: /Planner/ })).toBeUndefined() // installed, not connected yet
     await ui.unmount()
   })
 
@@ -231,7 +264,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
       return { text: e.text, origin: e.origin }
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    await ui.press({ key: 'planner' })
+    await tap(ui, 'planner')
     expect(sent).toEqual(['open my planner'])
     await ui.unmount()
   })
@@ -244,7 +277,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
       return { text: e.text, origin: e.origin }
     })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    await ui.press({ key: 'menu' })
+    await tap(ui, 'menu')
     expect(sent).toEqual(['menu'])
     await ui.unmount()
   })
@@ -254,7 +287,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('clock.now', () => ({ value: MON9b }))
     folder(on, { '.anath/strip.json': CLIENT, 'CLAUDE.md': '**Check-in streak:** 0 (last check-in: never)' })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Time for your check-in/ })).toBeUndefined()
+    expect(await seek(ui, { text: /Time for your check-in/ })).toBeUndefined()
     await ui.unmount()
   })
 
@@ -262,7 +295,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('clock.now', () => ({ value: MON9b }))
     folder(on, { '.anath/strip.json': CLIENT, 'CLAUDE.md': '**Check-in streak:** 3 (last check-in: 2026-11-05)' })
     const ui = await $.ui.mount({ ...STRIP, surface })
-    expect(await ui.find({ text: /Time for your check-in/ })).toBeDefined()
+    expect(await seek(ui, { text: /Time for your check-in/ })).toBeDefined()
     await ui.unmount()
   })
 }
@@ -282,3 +315,26 @@ test('page taps: only the four kinds of line, JSON read past the hint', () => {
   expect(PAGE_LINES).toEqual(['My picks: ', 'My post: ', 'My planner: ', "What's new: "])
   expect(jsonOf('{"browserOpen": true, "tabs": [{"origin": "http://localhost:8766"}]}\nThe pane {is} hidden.').tabs.length).toBe(1)
 })
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`0.3.0 slide-down: folded to one line, an arrow opens its group and closes it again (${surface})`, async ($, on) => {
+    folder(on, {
+      'START HERE.md': 'x',
+      'Progress.md': PROGRESS([ROW('4.1', true), ROW('4.6b', true)]),
+      '.claude/skills/whats-new/SKILL.md': 'x',
+    })
+    const ui = await $.ui.mount({ ...STRIP, surface })
+    expect(await ui.find({ text: /Menu ▾/ })).toBeDefined()
+    expect(await ui.find({ text: /More ▾/ })).toBeDefined()
+    expect(await ui.find({ text: /Email/ })).toBeUndefined()
+    expect(await ui.find({ text: /What's new/ })).toBeUndefined()
+    await ui.press({ key: 'fold-menu' })
+    expect(await ui.find({ text: /Email/ })).toBeDefined()
+    await ui.press({ key: 'fold-more' })
+    expect(await ui.find({ text: /Email/ })).toBeUndefined()
+    expect(await ui.find({ text: /What's new/ })).toBeDefined()
+    await ui.press({ key: 'fold-more' })
+    expect(await ui.find({ text: /What's new/ })).toBeUndefined()
+    await ui.unmount()
+  })
+}
